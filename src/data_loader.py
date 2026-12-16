@@ -40,16 +40,13 @@ class DataLoader:
 
     def load_google_sheets(self, sheet_url: str) -> pd.DataFrame:
         """Загружает данные из Google Sheets по URL."""
+        sheet_id = self._extract_sheet_id(sheet_url)
         try:
-            scope = [
-                "https://spreadsheets.google.com/feeds",
-                "https://www.googleapis.com/auth/drive",
-            ]
+            scope = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
             credentials = ServiceAccountCredentials.from_json_keyfile_name(
                 "credentials.json", scope
             )
             client = gspread.authorize(credentials)
-            sheet_id = self._extract_sheet_id(sheet_url)
             spreadsheet = client.open_by_key(sheet_id)
             worksheet = spreadsheet.sheet1
             records = worksheet.get_all_records()
@@ -63,8 +60,8 @@ class DataLoader:
                 "Создайте сервисный аккаунт Google Cloud."
             ) from exc
         except Exception as exc:
-            logger.error("Ошибка загрузки Google Sheets: %s", exc)
-            raise ValueError(f"Не удалось загрузить Google Sheets: {exc}") from exc
+            logger.error("Ошибка загрузки Google Sheets (%s)", type(exc).__name__)
+            raise ValueError("Не удалось загрузить Google Sheets") from None
 
     def validate_schema(self, df: pd.DataFrame) -> Tuple[bool, List[str]]:
         """Проверяет наличие обязательных столбцов в датафрейме."""
@@ -112,9 +109,9 @@ class DataLoader:
 
     def _extract_sheet_id(self, sheet_url: str) -> str:
         """Извлекает ID таблицы из URL Google Sheets."""
-        match = re.search(r"/d/([a-zA-Z0-9-_]+)", sheet_url)
+        match = re.fullmatch(r"https://docs[.]google[.]com/spreadsheets/(?:u/[0-9]+/)?d/([a-zA-Z0-9_-]+)(?:[/?#][^\s]*)?", sheet_url)
         if not match:
-            raise ValueError(f"Некорректный URL Google Sheets: {sheet_url}")
+            raise ValueError("Некорректный URL Google Sheets")
         return match.group(1)
 
     def _detect_date_range(self, df: pd.DataFrame) -> Dict[str, str] | None:
